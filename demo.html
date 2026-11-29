@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math Class (demo)</title>
+<style>
+:root{--board:#1f3a34;--board2:#172b27;--chalk:#f4f1e8;--mute:#aebfb8;--yellow:#ffd166;--blue:#8ecae6;--line:rgba(244,241,232,.28);--ok:#9be3a8;--bad:#ff9a8f;--wood:#8b5e3c}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--chalk);min-height:100vh;background:radial-gradient(ellipse at 15% 8%,rgba(255,255,255,.08),transparent 55%),var(--board)}
+h1,h2,header b{font-family:"Patrick Hand","Segoe Print","Comic Sans MS",cursive;font-weight:400}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 20px;background:var(--board2);border-bottom:8px solid var(--wood)}
+header b{font-size:1.7rem;color:var(--yellow)}
+main{max-width:780px;margin:0 auto;padding:6px 16px 56px}
+h1{font-size:2.8rem;margin:0 0 6px;color:var(--yellow)}
+h2{font-size:1.75rem;margin:30px 0 10px;color:var(--blue)}
+.card{background:rgba(0,0,0,.18);border:2px dashed var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+.card b{display:block;font-size:1.1rem}
+small,.mute{color:var(--mute)}
+.c{max-width:420px;margin:9vh auto;text-align:center;padding:30px 26px;border-style:solid}
+.c::before{content:"∑   π   √   ∞";display:block;color:var(--blue);font-size:1.6rem;letter-spacing:.2em;margin-bottom:10px}
+.c button{width:100%}
+button{font:inherit;font-weight:600;background:var(--yellow);color:#2a2410;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;margin-top:8px;box-shadow:0 3px 0 #b8923a}
+button.ghost{background:none;color:var(--chalk);border:1.5px solid var(--line);box-shadow:none;margin:6px 6px 0 0}
+input,textarea,select{font:inherit;width:100%;padding:10px;margin:4px 0 10px;border:1.5px solid var(--line);border-radius:10px;background:rgba(0,0,0,.28);color:var(--chalk)}
+select option{background:var(--board2)}
+.row{display:flex;gap:10px}.row>*{flex:1}
+table{width:100%;border-collapse:collapse}th{color:var(--yellow)}td,th{text-align:left;padding:8px 6px;border-bottom:1px dashed var(--line)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+@media (max-width:560px){.row{flex-direction:column;gap:0}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const K = 'mathdemo', $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = d => new Date(d).toLocaleString([], {dateStyle:'medium', timeStyle:'short'});
+function seed() {
+  return { users: [
+    { u:'operator', p:'operator123', name:'Operator', role:'operator' },
+    { u:'teacher', p:'teacher123', name:'Ms. Teacher', role:'teacher' },
+    { u:'student', p:'student123', name:'Sam Student', role:'student' }],
+    hw: [{ id:1, title:'Fractions practice', desc:'Page 42, questions 1 to 10.', due:new Date(Date.now()+3*864e5).toISOString() }],
+    subs: [], res: [{ u:'student', exam:'Algebra quiz 1', score:86, max:100 }] };
+}
+let db = JSON.parse(localStorage.getItem(K) || 'null') || seed();
+const save = () => localStorage.setItem(K, JSON.stringify(db));
+const nm = u => db.users.find(x => x.u === u)?.name || u;
+let me = db.users.find(x => x.u === sessionStorage.getItem('me')) || null;
+
+function results(rows, names) {
+  if (!rows.length) return '<p class="mute">No exam results yet.</p>';
+  return `<div class="card"><table><tr>${names ? '<th>Student</th>' : ''}<th>Exam</th><th>Score</th></tr>` +
+    rows.map(r => `<tr>${names ? `<td>${esc(nm(r.u))}</td>` : ''}<td>${esc(r.exam)}</td><td>${esc(r.score)} / ${esc(r.max)}</td></tr>`).join('') + '</table></div>';
+}
+function student() {
+  const hw = db.hw.map(h => {
+    const s = db.subs.find(x => x.hw === h.id && x.u === me.u), late = new Date(h.due) < new Date();
+    return `<div class="card"><b>${esc(h.title)}</b><small>Due ${fmt(h.due)}</small><p>${esc(h.desc)}</p>
+      ${s ? `<span class="ok">Submitted ${fmt(s.at)}: ${esc(s.note)}</span>` : ''}
+      ${late ? (s ? '' : '<span class="bad">Closed. The due date has passed.</span>')
+        : `<form data-hw="${h.id}"><textarea name="note" rows="2" required placeholder="Type your answer or paste a link to your work"></textarea><button>${s ? 'Replace answer' : 'Submit homework'}</button></form>`}</div>`;
+  }).join('') || '<p class="mute">No homework yet.</p>';
+  return `<h2>Homework</h2>${hw}<h2>Exam results</h2>${results(db.res.filter(r => r.u === me.u), false)}`;
+}
+function teacher() {
+  const st = db.users.filter(x => x.role === 'student');
+  const list = db.hw.map(h => {
+    const ss = db.subs.filter(s => s.hw === h.id);
+    return `<div class="card"><b>${esc(h.title)}</b><small>Due ${fmt(h.due)}, ${ss.length} of ${st.length} submitted</small>
+      ${ss.map(s => `<div>${esc(nm(s.u))}: ${esc(s.note)}</div>`).join('')}<button class="ghost" data-a="delhw" data-id="${h.id}">Delete</button></div>`;
+  }).join('') || '<p class="mute">No homework yet.</p>';
+  return `<h2>New homework</h2><form class="card" id="hwf"><label>Title<input name="title" required maxlength="200"></label>
+    <label>Instructions<textarea name="desc" rows="3" maxlength="2000"></textarea></label>
+    <label>Due date<input type="datetime-local" name="due" required></label><button>Add homework</button></form>
+    <h2>Homework</h2>${list}
+    <h2>Add exam result</h2><form class="card" id="resf"><label>Student<select name="u" required>${st.map(s => `<option value="${esc(s.u)}">${esc(s.name)}</option>`).join('')}</select></label>
+    <label>Exam<input name="exam" required maxlength="200"></label>
+    <div class="row"><label>Score<input type="number" step="0.01" min="0" name="score" required></label><label>Out of<input type="number" step="0.01" min="1" name="max" value="100" required></label></div>
+    <button>Save result</button></form><h2>Results</h2>${results(db.res, true)}`;
+}
+function users() {
+  const rows = db.users.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.u)}</td><td>${x.role}</td><td>${x.u === me.u ? '' : `<button class="ghost" data-a="pw" data-id="${esc(x.u)}">New password</button><button class="ghost" data-a="deluser" data-id="${esc(x.u)}">Delete</button>`}</td></tr>`).join('');
+  return `<h2>Users</h2><form class="card" id="userf"><div class="row"><label>Full name<input name="name" required maxlength="100"></label><label>Username<input name="u" required minlength="3" maxlength="30" autocomplete="off"></label></div>
+    <div class="row"><label>Password (6+ characters)<input name="p" type="password" required minlength="6" autocomplete="new-password"></label><label>Role<select name="role"><option value="student">Student</option><option value="teacher">Teacher</option></select></label></div>
+    <button>Create user</button></form><div class="card" style="overflow-x:auto"><table><tr><th>Name</th><th>Username</th><th>Role</th><th></th></tr>${rows}</table></div>`;
+}
+function render() {
+  const app = $('#app');
+  if (!me) {
+    app.innerHTML = `<div class="card c"><h1>Math Class</h1><p class="mute">Demo version. Try operator / operator123, teacher / teacher123, or student / student123.</p>
+      <form id="login"><input name="u" placeholder="Username" required autocomplete="username"><input name="p" type="password" placeholder="Password" required autocomplete="current-password"><button>Sign in</button></form></div>`;
+    return;
+  }
+  app.innerHTML = `<header><b>Math Class</b><span>${esc(me.name)} (${me.role}) <button class="ghost" data-a="out">Sign out</button></span></header>
+    <main>${me.role === 'student' ? student() : (me.role === 'operator' ? users() : '') + teacher()}</main>`;
+}
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target)), id = e.target.id;
+  if (id === 'login') {
+    const u = db.users.find(x => x.u === f.u.trim().toLowerCase() && x.p === f.p);
+    if (!u) return alert('Wrong username or password.');
+    me = u; sessionStorage.setItem('me', u.u);
+  }
+  if (e.target.dataset.hw) {
+    const hw = +e.target.dataset.hw, h = db.hw.find(x => x.id === hw);
+    if (!h || new Date(h.due) < new Date()) return alert('This homework is closed.');
+    db.subs = db.subs.filter(s => !(s.hw === hw && s.u === me.u));
+    db.subs.push({ hw, u: me.u, note: f.note, at: new Date().toISOString() });
+  }
+  if (id === 'hwf') db.hw.push({ id: Date.now(), title: f.title, desc: f.desc, due: new Date(f.due).toISOString() });
+  if (id === 'resf') db.res.push({ u: f.u, exam: f.exam, score: +f.score, max: +f.max });
+  if (id === 'userf') {
+    const u = f.u.trim().toLowerCase();
+    if (db.users.some(x => x.u === u)) return alert('That username is already taken.');
+    db.users.push({ u, p: f.p, name: f.name, role: f.role });
+  }
+  save(); render();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, id = b.dataset.id;
+  if (a === 'out') { sessionStorage.removeItem('me'); me = null; }
+  if (a === 'delhw' && confirm('Delete this homework?')) { db.hw = db.hw.filter(h => h.id != id); db.subs = db.subs.filter(s => s.hw != id); }
+  if (a === 'deluser' && confirm('Delete this user?')) { db.users = db.users.filter(x => x.u !== id); db.subs = db.subs.filter(s => s.u !== id); db.res = db.res.filter(r => r.u !== id); }
+  if (a === 'pw') { const p = prompt('New password (6+ characters):'); if (p && p.length >= 6) db.users.find(x => x.u === id).p = p; else return; }
+  save(); render();
+});
+render();
+</script>
+</body>
+</html>
